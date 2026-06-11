@@ -164,5 +164,5 @@ def generate_CG_gro(cgs_string, resname, path='.'):
 	
 	u = mda.Universe(f"{path}/{resname}_CG.pdb", in_memory=True)
 	u.dimensions = np.array([10.0, 10.0, 10.0, 90.0, 90.0, 90.0]) # set box size to avoid warnings
-	with mda.Writer(f"{path}/{resname}_CG.gro", n_atoms=u.atoms.n_atoms) as W:
+	with mda.Writer(f"{path}/{resname}.gro", n_atoms=u.atoms.n_atoms) as W:
 		W.write(u.atoms)
