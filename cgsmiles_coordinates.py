@@ -5,109 +5,126 @@ from rdkit.Chem import AllChem
 import cgsmiles
 import numpy as np
 import re
+import MDAnalysis as mda
+import warnings
+warnings.filterwarnings("ignore", category=UserWarning, module='MDAnalysis')  # ignore warnings from MDAnalysis about missing box dimensions
+
+def write_file(file_path, lines) -> None:
+	'''
+	Function that writes a list of lines to a text file.
+	'''
+	# check if lines is a list of strings
+	if not all(isinstance(line, str) for line in lines):
+		raise ValueError('lines must be a list of strings')
+	with open(file_path, 'w') as file:
+		file.writelines(lines)
+	return 
 
 def cgsmiles_to_rdkit(mol_graph, add_hydrogens=False):
-    '''
-    Convert a CGSmiles molecule graph to an RDKit molecule. 
-    Automatically detects bond orders and aromaticity.
-    Hydrogens will be skipped and restored later if needed.
+	'''
+	Convert a CGSmiles molecule graph to an RDKit molecule. 
+	Automatically detects bond orders and aromaticity.
+	Hydrogens will be skipped and restored later if needed.
 
-    Parameters
-    ----------
-    mol_graph : networkx.Graph
-        The molecular graph to convert. Needs to be atomistic resolution.
+	Parameters
+	----------
+	mol_graph : networkx.Graph
+		The molecular graph to convert. Needs to be atomistic resolution.
 
-    Returns
-    -------
-    rdkit.Chem.rdchem.Mol
-        The corresponding RDKit molecule.
-    '''
-    mol = Chem.RWMol()
+	Returns
+	-------
+	rdkit.Chem.rdchem.Mol
+		The corresponding RDKit molecule.
+	'''
+	mol = Chem.RWMol()
 
-    node_to_rdkit_idx = {}
-    for node_idx, data in sorted(mol_graph.nodes(data=True)):
-        if not add_hydrogens and data['element'] == 'H' :
-            continue 
-        atom = Chem.Atom(data['element'])
-        atom.SetFormalCharge(data['charge'])
-        rdkit_idx = mol.AddAtom(atom)
-        node_to_rdkit_idx[node_idx] = rdkit_idx
+	node_to_rdkit_idx = {}
+	for node_idx, data in sorted(mol_graph.nodes(data=True)):
+		if not add_hydrogens and data['element'] == 'H' :
+			continue 
+		atom = Chem.Atom(data['element'])
+		atom.SetFormalCharge(data['charge'])
+		rdkit_idx = mol.AddAtom(atom)
+		node_to_rdkit_idx[node_idx] = rdkit_idx
 
-    for i, j, data in mol_graph.edges(data=True):
-        if not add_hydrogens and (mol_graph.nodes[i]['element'] == 'H' or mol_graph.nodes[j]['element'] == 'H'):
-            continue  
-        i = node_to_rdkit_idx[i]
-        j = node_to_rdkit_idx[j]
-        if data['order']==1:
-            bond_order = Chem.rdchem.BondType.SINGLE
-        elif data['order']==2:
-            bond_order = Chem.rdchem.BondType.DOUBLE
-        elif data['order']==3:
-            bond_order = Chem.rdchem.BondType.TRIPLE
-        elif data['order']==1.5:
-            bond_order = Chem.rdchem.BondType.AROMATIC
-        else:  
-            raise ValueError(f"Unsupported bond order: {data['order']}") 
-        mol.AddBond(i,j, bond_order)
+	for i, j, data in mol_graph.edges(data=True):
+		if not add_hydrogens and (mol_graph.nodes[i]['element'] == 'H' or mol_graph.nodes[j]['element'] == 'H'):
+			continue  
+		i = node_to_rdkit_idx[i]
+		j = node_to_rdkit_idx[j]
+		if data['order']==1:
+			bond_order = Chem.rdchem.BondType.SINGLE
+		elif data['order']==2:
+			bond_order = Chem.rdchem.BondType.DOUBLE
+		elif data['order']==3:
+			bond_order = Chem.rdchem.BondType.TRIPLE
+		elif data['order']==1.5:
+			bond_order = Chem.rdchem.BondType.AROMATIC
+		else:  
+			raise ValueError(f"Unsupported bond order: {data['order']}") 
+		mol.AddBond(i,j, bond_order)
 
-    # add isomerism information if present
-    isomer_data = [d[0] for d in nx.get_node_attributes(mol_graph, 'ez_isomer').values() if d is not None]
+	# add isomerism information if present
+	isomer_data = [d[0] for d in nx.get_node_attributes(mol_graph, 'ez_isomer').values() if d is not None]
 
-    for isomer in isomer_data:  
-        isomer_type = isomer[4]
-        isomer = [node_to_rdkit_idx[idx] for idx in isomer[:4]]  # convert to rdkit indices
-        if isomer[1] > isomer[2]:
-            continue
-        bond = mol.GetBondBetweenAtoms(isomer[1], isomer[2])
-        if not bond.GetBondType() == Chem.rdchem.BondType.DOUBLE:
-            print(f'WARNING: Isomerisation defined on non-double bond! (atoms {isomer[1]}-{isomer[2]})')
-            print('    Check your CGSMILES string!')
-            continue
-        bond.SetStereoAtoms(isomer[0], isomer[3])
-        if isomer_type == 'cis':
-            bond.SetStereo(Chem.rdchem.BondStereo.STEREOZ)  # cis
-        elif isomer_type == 'trans':
-            bond.SetStereo(Chem.rdchem.BondStereo.STEREOE)
-        else:
-            raise ValueError(f"Unsupported isomer type: {isomer[4]}")
-    return mol, node_to_rdkit_idx
+	for isomer in isomer_data:  
+		isomer_type = isomer[4]
+		isomer = [node_to_rdkit_idx[idx] for idx in isomer[:4]]  # convert to rdkit indices
+		if isomer[1] > isomer[2]:
+			continue
+		bond = mol.GetBondBetweenAtoms(isomer[1], isomer[2])
+		if not bond.GetBondType() == Chem.rdchem.BondType.DOUBLE:
+			print(f'WARNING: Isomerisation defined on non-double bond! (atoms {isomer[1]}-{isomer[2]})')
+			print('	Check your CGSMILES string!')
+			continue
+		bond.SetStereoAtoms(isomer[0], isomer[3])
+		if isomer_type == 'cis':
+			bond.SetStereo(Chem.rdchem.BondStereo.STEREOZ)  # cis
+		elif isomer_type == 'trans':
+			bond.SetStereo(Chem.rdchem.BondStereo.STEREOE)
+		else:
+			raise ValueError(f"Unsupported isomer type: {isomer[4]}")
+	return mol, node_to_rdkit_idx
 
-def generate_AA_pdb(cgs_string, pdb_filename="molecule.pdb"):
-    """
-    Generate an all-atom PDB file from a CGSmiles string.
+def generate_AA_pdb(cgs_string, resname="molecule", path='.'):
+	"""
+	Generate an all-atom PDB file from a CGSmiles string.
 
-    Parameters
-    ----------
-    cgs_string : str
-        The CGSmiles string representing the molecule.
-    pdb_filename : str, optional
-        The name of the output PDB file (default is "molecule.pdb").
+	Parameters
+	----------
+	cgs_string : str
+		The CGSmiles string representing the molecule.
+	pdb_filename : str, optional
+		The name of the output PDB file (default is "molecule.pdb").
 
-    Returns
-    -------
-    None
-        The function saves the PDB file to the specified filename.
-    """
-    _, mol_graph = cgsmiles.MoleculeResolver.from_string(cgs_string).resolve()
+	Returns
+	-------
+	None
+		The function saves the PDB file to the specified filename.
+	"""
+	_, mol_graph = cgsmiles.MoleculeResolver.from_string(cgs_string).resolve()
 
-    mol, _ =  cgsmiles_to_rdkit(mol_graph, add_hydrogens=True)
+	mol, _ =  cgsmiles_to_rdkit(mol_graph, add_hydrogens=True)
 
-    Chem.SanitizeMol(mol)
-    AllChem.EmbedMolecule(mol, AllChem.ETKDG())
-    AllChem.UFFOptimizeMolecule(mol)
-    pdb_block = Chem.MolToPDBBlock(mol)
-    with open(pdb_filename, "w") as f:
-        f.write(pdb_block)
+	Chem.SanitizeMol(mol)
+	AllChem.EmbedMolecule(mol, AllChem.ETKDG())
+	AllChem.UFFOptimizeMolecule(mol)
+	pdb_block = Chem.MolToPDBBlock(mol)
+	with open(f"{path}/{resname}.pdb", "w") as f:
+		f.write(pdb_block)
 
-    print(f"PDB file saved as {pdb_filename}")
-
-def generate_CG_pdb(cgs_string, resname):
+def generate_CG_pdb(cgs_string, resname, path='.'):
 	res_graph, mol_graph = cgsmiles.MoleculeResolver.from_string(cgs_string).resolve()
 
-	generate_AA_pdb(cgs_string, f"structures/{resname}_AA.pdb")
-	mol = vermouth.pdb.read_pdb(f"structures/{resname}_AA.pdb")[0]
+	generate_AA_pdb(cgs_string, f"{resname}_AA", path)
+	mol = vermouth.pdb.read_pdb(f"{path}/{resname}_AA.pdb")[0]
 
 	mapping = next(nx.isomorphism.GraphMatcher(mol, mol_graph).match())
+
+	# check if index property is present in res_graph, if not add it
+	for node, data in res_graph.nodes(data=True):
+		if 'index' not in data.keys():
+			res_graph.nodes[node]['index'] = int(data['n'][-1])  # extract number from n property
 
 	for node in res_graph.nodes:
 		pos = np.zeros((3))
@@ -119,13 +136,11 @@ def generate_CG_pdb(cgs_string, resname):
 		res_graph.nodes[node]['position'] = final_pos
 
 	position_dict = {node_id: data['position'] for node_id, data in res_graph.nodes(data=True)}
-	offset = 0
 	for n, d in res_graph.nodes(data=True):
 		if d['fragname'] == 'U':
-			offset += 1
 			res_graph.nodes[n]['position'] = np.array([0.0, 0.0, 0.0])
 		else:
-			res_graph.nodes[n]['position'] = position_dict[n-offset]
+			res_graph.nodes[n]['position'] = position_dict[n]
 
 	for n in res_graph.nodes:
 		d = res_graph.nodes[n]
@@ -136,24 +151,18 @@ def generate_CG_pdb(cgs_string, resname):
 			coords = [res_graph.nodes[c]["position"] for c in connected_nodes if res_graph.nodes[c]["fragname"] != 'U']
 			d['position'] = np.mean(coords, axis=0)
 
-	for n, d in res_graph.nodes(data=True):
-		res_graph.nodes[n]['index'] = str(int(re.search(r"\d+", d['n']).group()))
-
 	pdb_lines = []
-	for n, d in sorted(res_graph.nodes(data=True), key=lambda x: x[1]['index']):
+	for n, d in sorted(res_graph.nodes(data=True), key=lambda x: int(x[1]['index'])):
 		coords = d["position"]*10
 		line = f'HETATM{n+1:5d}  {d["n"][:3]:<3s} {resname:<3s}    1    {coords[0]:8.3f}{coords[1]:8.3f}{coords[2]:8.3f}  1.00  0.00            \n'
 		pdb_lines.append(line)
 	pdb_lines.append('END\n')
-	write_file(f"structures/{resname}_CG.pdb", pdb_lines)
+	write_file(f"{path}/{resname}_CG.pdb", pdb_lines)
 
-def write_file(file_path, lines) -> None:
-    '''
-    Function that writes a list of lines to a text file.
-    '''
-    # check if lines is a list of strings
-    if not all(isinstance(line, str) for line in lines):
-        raise ValueError('lines must be a list of strings')
-    with open(file_path, 'w') as file:
-        file.writelines(lines)
-    return 
+def generate_CG_gro(cgs_string, resname, path='.'):
+	generate_CG_pdb(cgs_string, resname, path)
+	
+	u = mda.Universe(f"{path}/{resname}_CG.pdb", in_memory=True)
+	u.dimensions = np.array([10.0, 10.0, 10.0, 90.0, 90.0, 90.0]) # set box size to avoid warnings
+	with mda.Writer(f"{path}/{resname}_CG.gro", n_atoms=u.atoms.n_atoms) as W:
+		W.write(u.atoms)
