@@ -132,7 +132,7 @@ def generate_CG_pdb(cgs_string, resname, path='.'):
 		for all_atom_node in fragment:
 			pos += mol.nodes[mapping[all_atom_node]]['position']
 		pos = np.array(pos)
-		final_pos = pos / len(fragment)
+		final_pos = pos / len(fragment) if len(fragment) > 0 else pos
 		res_graph.nodes[node]['position'] = final_pos
 
 	position_dict = {node_id: data['position'] for node_id, data in res_graph.nodes(data=True)}
