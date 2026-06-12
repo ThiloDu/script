@@ -124,7 +124,7 @@ def generate_CG_pdb(cgs_string, resname, path='.'):
 	# check if index property is present in res_graph, if not add it
 	for node, data in res_graph.nodes(data=True):
 		if 'index' not in data.keys():
-			res_graph.nodes[node]['index'] = int(data['n'][-1])  # extract number from n property
+			res_graph.nodes[node]['index'] = int(re.search(r'\d+$', data['n'][-1]).group())  # extract number from n property
 
 	for node in res_graph.nodes:
 		pos = np.zeros((3))
