@@ -124,7 +124,7 @@ def generate_CG_pdb(cgs_string, resname, path='.'):
 	# check if index property is present in res_graph, if not add it
 	for node, data in res_graph.nodes(data=True):
 		if 'index' not in data.keys():
-			res_graph.nodes[node]['index'] = int(re.search(r'\d+$', data['n'][-1]).group())  # extract number from n property
+			res_graph.nodes[node]['index'] = int(re.search(r'\d+$', data['n']).group())  # extract number from n property
 
 	for node in res_graph.nodes:
 		pos = np.zeros((3))
@@ -154,7 +154,7 @@ def generate_CG_pdb(cgs_string, resname, path='.'):
 	pdb_lines = []
 	for n, d in sorted(res_graph.nodes(data=True), key=lambda x: int(x[1]['index'])):
 		coords = d["position"]*10
-		line = f'HETATM{n+1:5d}  {d["n"][:3]:<3s} {resname:<3s}    1    {coords[0]:8.3f}{coords[1]:8.3f}{coords[2]:8.3f}  1.00  0.00            \n'
+		line = f'HETATM{d["index"]:5d}  {d["n"][:3]:<3s} {resname[:3]:<3s}    1    {coords[0]:8.3f}{coords[1]:8.3f}{coords[2]:8.3f}  1.00  0.00            \n'
 		pdb_lines.append(line)
 	pdb_lines.append('END\n')
 	write_file(f"{path}/{resname}_CG.pdb", pdb_lines)

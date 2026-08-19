@@ -13,7 +13,7 @@ from cgsmiles_coordinates import generate_CG_gro
 
 def clean_cg_graph(cg_graph):
 	for n, data in cg_graph.nodes(data=True):
-		if data["fragname"][-1].isupper() and data["fragname"][-1] != "U": # remove trailing letters from fragname
+		if data["fragname"][-1].isupper() and len(data["fragname"]) > 1: # remove trailing letters from fragname except for virtual sites
 			data["fragname"] = data["fragname"][:-1]
 		# add property atype = fragname
 		data["atype"] = data["fragname"]
