@@ -557,7 +557,7 @@ def _check_vertical_lines(svg, highlight=True, threshold=0.5, tolerance=0.02):
         svg = '\n'.join(lines)
     return svg
     
-def draw_mapping(cgs_string, name=None, show_hydrogens=False, include_hydrogen_in_bead_position=None, show_mapping=True, show_bead_labels=False, show_vs=True, show_atom_indices=False, color_atoms=False, show_image=True, show_node_indicators=False, check_orientation=False, flip=False, azb_label_pos=False, rotate_by=0, canvas_size=(300,300), scale_factor=25, ax=None):
+def draw_mapping(cgs_string, name=None, show_hydrogens=False, include_hydrogen_in_bead_position=None, show_mapping=True, show_bead_labels=False, show_vs=True, show_atom_indices=False, color_atoms=False, show_image=True, show_node_indicators=False, check_orientation=False, flip=False, azb_label_pos=False, rotate_by=0, canvas_size=(300,300), scale_factor=25, ax=None, bond_width=1.5):
     '''
     Draw a CGSmiles molecule with optional bead mapping overlay using RDKIT.
     Molecules are not scaled to fit the canvas, in order to keep relative sizes of beads and atoms.
@@ -639,7 +639,7 @@ def draw_mapping(cgs_string, name=None, show_hydrogens=False, include_hydrogen_i
     # Prepare drawer for final drawing
     drawer_final = setup_drawer()
     drawer_final.drawOptions().addAtomIndices = show_atom_indices
-    drawer_final.drawOptions().bondLineWidth = 1.5
+    drawer_final.drawOptions().bondLineWidth = bond_width * scale_factor / 25 # scale bond width with scale factor
     if not color_atoms: # disable coloring by element
         drawer_final.drawOptions().useBWAtomPalette()
     drawer_final.DrawMolecule(mol)
@@ -660,7 +660,7 @@ def draw_mapping(cgs_string, name=None, show_hydrogens=False, include_hydrogen_i
     if show_image: # display image using matplotlib
         if ax is None:
             _, ax = plt.subplots(1, 1)
-        png = cairosvg.svg2png(bytestring=svg.encode("utf-8"))
+        png = cairosvg.svg2png(bytestring=svg.encode("utf-8"), dpi=300)
         img = Image.open(io.BytesIO(png))
         ax.imshow(img)
         ax.axis('off')
